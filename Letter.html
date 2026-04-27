@@ -1,0 +1,1244 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="X-UA-Compatible" content="ie=edge">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline';">
+<meta http-equiv="X-Frame-Options" content="SAMEORIGIN">
+<meta http-equiv="X-Content-Type-Options" content="nosniff">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Secure Letter System</title>
+<style>
+  * { 
+    margin:0; 
+    padding:0; 
+    box-sizing:border-box;
+    -webkit-user-select: none;
+    -moz-user-select: none;
+    -ms-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-user-drag: none;
+  }
+  
+  html, body { 
+    width:100%; 
+    height:100%; 
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  
+  body { 
+    background: #0a0015; 
+    font-family: Arial; 
+    display:flex; 
+    align-items:center; 
+    justify-content:center;
+    position: relative;
+    overflow: hidden;
+  }
+  
+  /* ANTI-SCREENSHOT WATERMARK */
+  body::before {
+    content: 'CONFIDENTIAL - DO NOT SHARE OR SCREENSHOT';
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%) rotate(-45deg);
+    font-size: 70px;
+    font-weight: bold;
+    color: rgba(255,0,0,0.08);
+    pointer-events: none;
+    z-index: -1;
+    white-space: nowrap;
+    width: 300%;
+    text-align: center;
+  }
+  
+  input, button, textarea { 
+    -webkit-user-select: text !important;
+    -moz-user-select: text !important;
+    -ms-user-select: text !important;
+    user-select: text !important;
+  }
+  
+  /* SECURITY NOTICE */
+  .security-notice {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    background: rgba(255, 0, 0, 0.1);
+    border-bottom: 2px solid rgba(255, 0, 0, 0.3);
+    padding: 8px 16px;
+    text-align: center;
+    font-size: 11px;
+    color: rgba(255, 100, 100, 0.8);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    z-index: 999;
+  }
+  
+  body { padding-top: 35px; }
+
+  /* ════════════════════════════════
+     SCREEN VISIBILITY
+  ════════════════════════════════ */
+  .screen { display:none; }
+  .screen.active { display:flex; }
+
+  /* ROLE SELECTION */
+  #roleSelect { 
+    display:flex; 
+    align-items:center; 
+    justify-content:center; 
+    flex-direction:column; 
+    width:100%; 
+    height:100%; 
+    gap: 2rem;
+  }
+  #roleSelect.hide { display:none; }
+
+  .role-btn {
+    padding: 1.5rem 3rem;
+    background: linear-gradient(135deg, #c060ff, #ff75c3);
+    color: white;
+    border: none;
+    border-radius: 12px;
+    font-size: 16px;
+    font-weight: bold;
+    cursor: pointer;
+    transition: all 0.3s;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+  }
+
+  .role-btn:hover { transform: scale(1.05); box-shadow: 0 0 30px rgba(150,60,255,.4); }
+
+  .role-divider { color: rgba(200,100,255,.3); font-size: 24px; }
+
+  /* ════════════════════════════════
+     ADMIN DASHBOARD
+  ════════════════════════════════ */
+  #adminDashboard {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2rem;
+    padding: 2rem;
+  }
+
+  .dashboard-box {
+    background: linear-gradient(160deg, rgba(0,150,0,0.15), rgba(0,100,0,0.1));
+    border: 2px solid rgba(0, 200, 0, 0.4);
+    border-radius: 16px;
+    padding: 2rem;
+    max-width: 500px;
+    width: 100%;
+  }
+
+  .dashboard-title {
+    color: rgba(0, 255, 0, 0.9);
+    font-size: 1.8rem;
+    margin-bottom: 1.5rem;
+    text-align: center;
+    font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: 2px;
+  }
+
+  .dashboard-item {
+    background: rgba(0, 50, 0, 0.3);
+    border: 1px solid rgba(0, 200, 0, 0.2);
+    border-radius: 10px;
+    padding: 1.2rem;
+    margin-bottom: 1rem;
+  }
+
+  .item-label {
+    font-size: 11px;
+    color: rgba(100, 200, 100, 0.6);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    margin-bottom: 0.5rem;
+  }
+
+  .item-value {
+    font-size: 18px;
+    font-weight: bold;
+    color: rgba(0, 255, 100, 1);
+    font-family: 'Courier New', monospace;
+    letter-spacing: 2px;
+    word-break: normal;
+    white-space: nowrap;
+    overflow-x: auto;
+  }
+
+  .timer-value {
+    font-size: 24px;
+    color: rgba(255, 200, 0, 1);
+  }
+
+  .status-online {
+    color: rgba(0, 255, 0, 0.9);
+  }
+
+  .status-offline {
+    color: rgba(255, 100, 100, 0.9);
+  }
+
+  .admin-logout-btn {
+    background: rgba(255, 100, 150, 0.3);
+    border: 1px solid rgba(255, 120, 170, 0.4);
+    color: rgba(255, 150, 190, 0.9);
+    padding: 10px 20px;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: bold;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+
+  .admin-logout-btn:hover { background: rgba(255, 100, 150, 0.5); }
+
+  /* ════════════════════════════════
+     ADMIN LOGIN FORM
+  ════════════════════════════════ */
+  #adminLoginForm {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+  }
+
+  .admin-login-box {
+    background: linear-gradient(160deg, rgba(0,100,200,0.15), rgba(0,50,150,0.1));
+    border: 2px solid rgba(0, 150, 255, 0.3);
+    border-radius: 16px;
+    padding: 2.5rem;
+    width: 90%;
+    max-width: 380px;
+  }
+
+  .admin-login-title {
+    color: rgba(0, 150, 255, 0.9);
+    font-size: 1.6rem;
+    text-align: center;
+    margin-bottom: 2rem;
+    font-weight: bold;
+    text-transform: uppercase;
+  }
+
+  /* ════════════════════════════════
+     HER LOGIN/ENVELOPE/LETTER
+  ════════════════════════════════ */
+  #herScreen { display:flex; align-items:center; justify-content:center; flex-direction:column; width:100%; height:100%; }
+  #herScreen.hide { display:none; }
+  
+  #envelopeScreen { display:none; align-items:center; justify-content:center; flex-direction:column; width:100%; height:100%; }
+  #envelopeScreen.show { display:flex; }
+  
+  #letterScreen { display:none; align-items:center; justify-content:center; width:100%; height:100%; }
+  #letterScreen.show { display:flex; }
+
+  .box { background:linear-gradient(135deg, rgba(0,255,255,0.05), rgba(0,150,255,0.08)); border:1px solid rgba(0,255,255,.4); border-radius:12px; padding:2rem; width:90%; max-width:400px; text-align:center; box-shadow:0 0 30px rgba(0,255,255,.2), inset 0 0 20px rgba(0,255,255,.05); }
+  
+  h1 { color:#00ffff; font-size:1.8rem; margin-bottom:1.5rem; text-shadow: 0 0 10px rgba(0,255,255,.5); }
+  
+  .form-group { margin:1rem 0; text-align:left; }
+  label { display:block; color:#00d4ff; font-size:12px; margin-bottom:0.5rem; text-transform:uppercase; letter-spacing:1px; }
+  input { width:100%; padding:10px; background:rgba(0,50,100,.3); border:1px solid rgba(0,255,255,.3); border-radius:6px; color:#00ffff; font-size:14px; transition:all 0.3s; box-shadow:inset 0 0 10px rgba(0,255,255,.05); }
+  input:focus { outline:none; background:rgba(0,100,150,.4); border-color:rgba(0,255,255,.6); box-shadow:0 0 15px rgba(0,255,255,.3), inset 0 0 10px rgba(0,255,255,.1); color:#00ffff; }
+  input::placeholder { color:rgba(0,200,255,.3); }
+  
+  button { width:100%; padding:12px; background:linear-gradient(135deg, #00d4ff, #0080ff); color:white; border:none; border-radius:6px; font-size:14px; font-weight:bold; cursor:pointer; margin-top:1rem; transition:all 0.3s; box-shadow:0 0 20px rgba(0,255,255,.3); text-transform:uppercase; letter-spacing:1px; }
+  button:hover { background:linear-gradient(135deg, #00ffff, #00b8ff); box-shadow:0 0 30px rgba(0,255,255,.5), inset 0 0 10px rgba(255,255,255,.1); transform:translateY(-2px); }
+  button:active { transform:translateY(0); }
+  
+  .msg { color:#ff6b9d; font-size:12px; margin-top:0.5rem; }
+  
+  .envelope { position:relative; width:300px; height:200px; background:#2a005f; border:1px solid rgba(160,80,255,.4); border-radius:8px; cursor:pointer; display:flex; align-items:center; justify-content:center; font-size:100px; transition:all 0.3s; }
+  .envelope:hover { transform:scale(1.05); }
+  
+  .letter-box { background:#1a003a; border:1px solid rgba(200,100,255,.3); border-radius:12px; padding:2rem; max-width:500px; width:90%; }
+  .letter-box h2 { color:#f0c0ff; margin-bottom:1rem; }
+  .letter-box p { color:#d0b0ff; line-height:1.8; margin-bottom:1rem; }
+  
+  .close-btn { position:fixed; top:5.5rem; right:1rem; padding:5px 8px; background:rgba(200,100,255,.15); border:1px solid rgba(200,100,255,.3); color:#d0a0ff; border-radius:99px; cursor:pointer; z-index:100; font-size:10px; white-space:nowrap; min-width:fit-content; }
+  .her-logout-btn { position:fixed; top:3.5rem; left:1rem; padding:5px 8px; background:rgba(255,100,150,.12); border:1px solid rgba(255,120,170,.2); color:#ff9fb8; border-radius:99px; cursor:pointer; z-index:100; font-size:10px; white-space:nowrap; min-width:fit-content; }
+  
+  .hidden { display:none !important; }
+
+  /* ════════════════════════════════
+     CHAT SYSTEM STYLES
+  ════════════════════════════════ */
+  .chat-container {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    margin-top: 2rem;
+    padding: 1.5rem;
+    background: linear-gradient(135deg, rgba(0, 50, 100, 0.3), rgba(0, 30, 80, 0.2));
+    border: 1px solid rgba(0, 200, 255, 0.2);
+    border-radius: 12px;
+    max-height: 450px;
+    overflow-y: auto;
+    width: 100%;
+  }
+
+  .chat-messages {
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+    min-height: 120px;
+  }
+
+  .message {
+    padding: 0.8rem 1rem;
+    border-radius: 8px;
+    font-size: 14px;
+    word-wrap: break-word;
+    animation: messageSlide 0.3s ease;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol';
+    line-height: 1.6;
+  }
+
+  @keyframes messageSlide {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .message.her {
+    background: rgba(0, 200, 255, 0.2);
+    border-left: 3px solid rgba(0, 255, 255, 0.6);
+    color: rgba(100, 220, 255, 0.9);
+    text-align: left;
+  }
+
+  .message.admin {
+    background: rgba(150, 100, 255, 0.2);
+    border-right: 3px solid rgba(200, 150, 255, 0.6);
+    color: rgba(200, 150, 255, 0.9);
+    text-align: right;
+    margin-left: auto;
+    max-width: 80%;
+  }
+
+  .typing-indicator {
+    display: flex;
+    gap: 4px;
+    padding: 0.8rem 1rem;
+    background: rgba(0, 200, 255, 0.15);
+    border-radius: 8px;
+  }
+
+  .typing-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: rgba(0, 255, 200, 0.6);
+    animation: typing 1.4s infinite;
+  }
+
+  .typing-dot:nth-child(2) {
+    animation-delay: 0.2s;
+  }
+
+  .typing-dot:nth-child(3) {
+    animation-delay: 0.4s;
+  }
+
+  @keyframes typing {
+    0%, 60%, 100% {
+      opacity: 0.5;
+      transform: translateY(0);
+    }
+    30% {
+      opacity: 1;
+      transform: translateY(-10px);
+    }
+  }
+
+  .chat-input-group {
+    display: flex;
+    gap: 0.8rem;
+    align-items: center;
+    width: 100%;
+    flex-shrink: 0;
+  }
+
+  .chat-input-group input {
+    flex: 1;
+    min-height: 45px;
+    padding: 12px 16px;
+    background: rgba(0, 50, 100, 0.3);
+    border: 1px solid rgba(0, 200, 255, 0.3);
+    border-radius: 8px;
+    color: #00ffff;
+    font-size: 14px;
+    font-weight: 500;
+    box-sizing: border-box;
+    min-width: 0;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Helvetica Neue', sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji';
+  }
+
+  .chat-input-group input:focus {
+    outline: none;
+    border-color: rgba(0, 255, 255, 0.6);
+    box-shadow: 0 0 10px rgba(0, 255, 255, 0.2);
+  }
+
+  .chat-input-group input::placeholder {
+    color: rgba(0, 200, 255, 0.3);
+  }
+
+  .chat-send-btn {
+    height: 45px;
+    width: auto;
+    min-width: 70px;
+    padding: 0 16px;
+    background: linear-gradient(135deg, #00d4ff, #0080ff);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font-size: 12px;
+    font-weight: bold;
+    text-transform: uppercase;
+    transition: all 0.2s;
+    white-space: nowrap;
+    flex-shrink: 0;
+    box-sizing: border-box;
+  }
+
+  .chat-send-btn:hover {
+    box-shadow: 0 0 15px rgba(0, 255, 255, 0.4);
+  }
+
+  .chat-send-btn:active {
+    transform: scale(0.95);
+  }
+
+  .admin-chat-box {
+    background: rgba(0, 50, 150, 0.2);
+    border: 1px solid rgba(0, 150, 255, 0.3);
+    border-radius: 10px;
+    padding: 1rem;
+    max-height: 350px;
+    overflow-y: auto;
+  }
+
+  .admin-chat-messages {
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+  }
+
+  #dashPassword {
+    display: inline-block;
+    min-width: 100%;
+  }
+
+  /* ════════════════════════════════
+     TOAST NOTIFICATIONS
+  ════════════════════════════════ */
+  .toast {
+    position: fixed;
+    bottom: 2rem;
+    right: 1.5rem;
+    background: rgba(0, 200, 0, 0.2);
+    border: 1px solid rgba(0, 200, 0, 0.4);
+    border-radius: 8px;
+    padding: 1rem 1.5rem;
+    color: rgba(0, 255, 0, 0.9);
+    font-size: 13px;
+    font-weight: 500;
+    z-index: 2000;
+    animation: slideIn 0.4s ease, slideOut 0.4s ease 2.6s forwards;
+    min-width: 250px;
+    box-shadow: 0 4px 12px rgba(0, 200, 0, 0.3);
+  }
+
+  .toast.success {
+    background: rgba(0, 200, 0, 0.2);
+    border-color: rgba(0, 200, 0, 0.4);
+    color: rgba(0, 255, 0, 0.9);
+  }
+
+  .toast.warning {
+    background: rgba(255, 200, 0, 0.15);
+    border-color: rgba(255, 200, 0, 0.3);
+    color: rgba(255, 220, 100, 0.9);
+  }
+
+  .toast.info {
+    background: rgba(0, 150, 255, 0.15);
+    border-color: rgba(0, 150, 255, 0.3);
+    color: rgba(100, 200, 255, 0.9);
+  }
+
+  .toast.error {
+    background: rgba(255, 100, 100, 0.15);
+    border-color: rgba(255, 100, 100, 0.3);
+    color: rgba(255, 150, 150, 0.9);
+  }
+
+  @keyframes slideIn {
+    from {
+      transform: translateX(400px);
+      opacity: 0;
+    }
+    to {
+      transform: translateX(0);
+      opacity: 1;
+    }
+  }
+
+  @keyframes slideOut {
+    from {
+      transform: translateX(0);
+      opacity: 1;
+    }
+    to {
+      transform: translateX(400px);
+      opacity: 0;
+    }
+  }
+
+  /* ════════════════════════════════
+     MOBILE RESPONSIVE
+  ════════════════════════════════ */
+
+  @media (max-width: 768px) {
+    .dashboard-box {
+      max-width: 280px;
+      padding: 1rem;
+    }
+
+    .dashboard-title {
+      font-size: 1.3rem;
+      margin-bottom: 0.8rem;
+    }
+
+    .dashboard-item {
+      padding: 0.8rem;
+      margin-bottom: 0.7rem;
+    }
+
+    .item-label {
+      font-size: 9px;
+      margin-bottom: 0.3rem;
+    }
+
+    .item-value {
+      font-size: 14px;
+    }
+
+    .timer-value {
+      font-size: 18px;
+    }
+
+    .admin-logout-btn {
+      padding: 8px 12px;
+      font-size: 11px;
+    }
+
+    .box {
+      padding: 1.5rem 1rem;
+    }
+
+    .envelope {
+      width: 250px;
+      height: 170px;
+      font-size: 70px;
+    }
+
+    .letter-box {
+      padding: 1.5rem 1rem;
+    }
+
+    .letter-box h2 {
+      font-size: 1.5rem;
+    }
+
+    .letter-box p {
+      font-size: 12px;
+      line-height: 1.6;
+    }
+
+    .close-btn, .her-logout-btn {
+      padding: 5px 10px;
+      font-size: 10px;
+    }
+
+    .toast {
+      width: calc(100% - 2rem);
+      right: 1rem;
+      min-width: auto;
+      font-size: 12px;
+      padding: 0.8rem 1rem;
+    }
+  }
+
+  @media (max-width: 480px) {
+    .dashboard-box {
+      max-width: 240px;
+      padding: 0.8rem;
+    }
+
+    .dashboard-title {
+      font-size: 1.1rem;
+      margin-bottom: 0.6rem;
+    }
+
+    .dashboard-item {
+      padding: 0.6rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .item-label {
+      font-size: 8px;
+    }
+
+    .item-value {
+      font-size: 12px;
+    }
+
+    .role-btn {
+      padding: 1rem 2rem;
+      font-size: 14px;
+    }
+
+    .box {
+      max-width: 95%;
+      padding: 1rem;
+    }
+
+    .envelope {
+      width: 200px;
+      height: 140px;
+      font-size: 50px;
+    }
+
+    h1 {
+      font-size: 1.5rem;
+    }
+
+    label {
+      font-size: 11px;
+    }
+
+    button {
+      padding: 10px;
+      font-size: 12px;
+    }
+  }
+</style>
+</head>
+<body>
+
+<!-- SECURITY NOTICE -->
+<div class="security-notice">
+  ⚠ CONFIDENTIAL & SECURED - For Authorized Users Only
+</div>
+
+<!-- ════════════════════════════════
+     ROLE SELECTION SCREEN
+════════════════════════════════ -->
+<div id="roleSelect" style="display:flex;">
+  <div style="text-align:center;">
+    <h1 style="color:#f0c0ff; margin-bottom:1rem;">Welcome</h1>
+    <p style="color:rgba(200,100,255,.6); margin-bottom:2rem;">Select your role:</p>
+  </div>
+  
+  <button class="role-btn" onclick="goToAdminLogin()">🔐 Admin</button>
+  
+  <div class="role-divider">or</div>
+  
+  <button class="role-btn" onclick="goToHerLogin()">💌 Read Letter</button>
+</div>
+
+<!-- ════════════════════════════════
+     ADMIN LOGIN FORM
+════════════════════════════════ -->
+<div id="adminLoginForm" style="display:none; width:100%; height:100%; align-items:center; justify-content:center;">
+  <div class="admin-login-box">
+    <h2 class="admin-login-title">Admin Panel</h2>
+    
+    <div class="form-group">
+      <label>Username</label>
+      <input type="text" id="adminUsername" autocomplete="off">
+    </div>
+    
+    <div class="form-group">
+      <label>Password</label>
+      <input type="password" id="adminPassword" autocomplete="off">
+    </div>
+    
+    <button onclick="adminLogin()">ENTER DASHBOARD</button>
+    <div class="msg" id="adminErrorMsg"></div>
+    <button onclick="goToHerLogin()" style="margin-top:0.5rem; background:rgba(200,100,255,.1); color:#d0a0ff;">← Back</button>
+  </div>
+</div>
+
+<!-- ════════════════════════════════
+     ADMIN DASHBOARD
+════════════════════════════════ -->
+<div id="adminDashboard" style="display:none;">
+  <div class="dashboard-box">
+    <div class="dashboard-title">🔐 Admin Dashboard</div>
+    
+    <div class="dashboard-item">
+      <div class="item-label">Current Dynamic Password:</div>
+      <div style="display:flex; align-items:center; gap:0.8rem; width:100%;">
+        <div class="item-value" id="dashPassword" style="flex:1; min-width:0; overflow-x:auto;">LOADING...</div>
+        <button onclick="copyPassword()" style="flex-shrink:0; background:rgba(0,200,0,0.3); border:1px solid rgba(0,200,0,0.4); color:rgba(0,255,0,0.9); padding:6px 12px; border-radius:6px; cursor:pointer; font-size:12px; font-weight:bold; text-transform:uppercase; letter-spacing:1px; transition:all 0.2s; white-space:nowrap;">📋 Copy</button>
+      </div>
+    </div>
+
+    <div class="dashboard-item">
+      <div class="item-label">Password Changes In:</div>
+      <div class="item-value timer-value" id="dashPasswordTimer">--:--</div>
+    </div>
+
+    <div class="dashboard-item">
+      <div class="item-label">Session Status:</div>
+      <div class="item-value" id="dashStatus"><span class="status-offline">NO ACTIVE SESSION</span></div>
+    </div>
+
+    <div class="dashboard-item">
+      <div class="item-label">Active User:</div>
+      <div class="item-value" id="dashUser" style="color:rgba(150,200,255,0.8);">--</div>
+    </div>
+
+    <div class="dashboard-item">
+      <div class="item-label">Current User Auto-Logout In:</div>
+      <div class="item-value timer-value" id="dashExpiry">--:--</div>
+    </div>
+
+    <div class="dashboard-item">
+      <div class="item-label">💬 Messages from Her:</div>
+      <div class="admin-chat-box">
+        <div class="admin-chat-messages" id="adminChatMessages">
+          <div style="text-align:center; color:rgba(0,200,255,.4); font-size:11px;">No messages yet</div>
+        </div>
+      </div>
+      <div style="display:flex; gap:0.8rem; margin-top:0.8rem;">
+        <button onclick="clearChatMessages()" style="flex:1; padding:10px 14px; background:rgba(255,80,80,0.3); border:1px solid rgba(255,100,100,0.4); color:rgba(255,160,160,1); border-radius:6px; cursor:pointer; font-size:11px; font-weight:bold; text-transform:uppercase; letter-spacing:1px; transition:all 0.3s; box-shadow:0 0 10px rgba(255,80,80,0.2);" onmouseover="this.style.background='rgba(255,80,80,0.45)'; this.style.boxShadow='0 0 15px rgba(255,80,80,0.35)';" onmouseout="this.style.background='rgba(255,80,80,0.3)'; this.style.boxShadow='0 0 10px rgba(255,80,80,0.2)';">🗑 Clear Chat</button>
+      </div>
+    </div>
+
+    <button class="admin-logout-btn" onclick="adminLogout()" style="width:100%; padding:12px;">← Logout</button>
+  </div>
+</div>
+
+<!-- ════════════════════════════════
+     HER LOGIN SCREEN
+════════════════════════════════ -->
+<div id="herScreen">
+  <div class="box">
+    <h1>A Letter For You</h1>
+    <div class="form-group">
+      <label>Name</label>
+      <input type="text" id="nameInput" autocomplete="off">
+    </div>
+    <div class="form-group">
+      <label>Passcode</label>
+      <input type="password" id="passInput" autocomplete="off">
+    </div>
+    <button onclick="checkLogin()">UNLOCK LETTER</button>
+    <div class="msg" id="errorMsg"></div>
+    <div style="text-align:center; margin-top:1.5rem; font-size:11px; color:rgba(0,200,255,.6);">
+      Admin? <span onclick="goToAdminLogin()" style="color:#00ffff; text-decoration:underline; cursor:pointer; font-weight:bold;">Click here</span>
+    </div>
+  </div>
+</div>
+
+<!-- ENVELOPE SCREEN -->
+<div id="envelopeScreen">
+  <div class="envelope" onclick="openEnvelope()">💌</div>
+  <div style="color:rgba(180,110,255,.5); margin-top:2rem; font-size:12px; letter-spacing:2px; text-transform:uppercase;">tap to open</div>
+</div>
+
+<!-- LETTER SCREEN -->
+<div id="letterScreen">
+  <div class="letter-box">
+    <h2>I'm Sorry 💜</h2>
+    <p><strong>Parnavi,</strong></p>
+    <p>Me and my brothers were playing truth and dare when a coincidence happened. Mujhe dare aa gayi aur maine tujhe "ILU" bolna pada. I know it was a joke from my side, but I realized how it made you feel and that's what matters.</p>
+    <p>You deserved real words, not something that came out of a game. Mujhe samajh aa gaya ki tune kaisa feel kiya hoga. I'm sorry for putting you through that confusion and hurt.</p>
+    <p>You matter to me, way more than any game. Maaf karde. 💜</p>
+    <p style="text-align:right; margin-top:2rem;">By your certified bakchodi bhi<br><strong>~ Darsh</strong></p>
+
+    <!-- CHAT SYSTEM -->
+    <div class="chat-container">
+      <div style="font-size:11px; color:rgba(0,200,255,.6); text-transform:uppercase; letter-spacing:1px;">💬 Reply to Darsh:</div>
+      <div class="chat-messages" id="chatMessages"></div>
+      <div id="typingIndicator" style="display:none;" class="typing-indicator">
+        <div class="typing-dot"></div>
+        <div class="typing-dot"></div>
+        <div class="typing-dot"></div>
+      </div>
+      <div class="chat-input-group">
+        <input type="text" id="chatInput" placeholder="Type reply... (emojis ok!) 😊" maxlength="300">
+        <button class="chat-send-btn" onclick="sendChatMessage()">Send</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<button class="her-logout-btn" id="herLogoutBtn" onclick="herLogout()" style="display:none;">Out</button>
+<button class="close-btn" id="closeBtn" onclick="closeLetter()" style="display:none;">✕</button>
+
+<script>
+  'use strict';
+
+  /* ════════════════════════════════
+     GLOBAL VARIABLES
+  ════════════════════════════════ */
+  
+  let currentPassword = '';
+  let passwordChangeTime = 0;
+  let sessionActive = false;
+  let logoutTime = 0;
+  let sessionStartTime = 0;
+  const PASSWORD_EXPIRY = 10 * 60 * 1000; // 10 minutes
+  const PASSWORD_CHANGE_MIN = 120000; // 2 minutes
+  const PASSWORD_CHANGE_MAX = 120000; // 2 minutes (fixed at 2 min)
+  let passwordChangeInterval;
+  let sessionTimer; // Timer for auto-logout
+
+  // Admin credentials (STATIC - only for you)
+  const ADMIN_USERNAME = 'admin';
+  const ADMIN_PASSWORD = 'secure123';
+
+  /* ════════════════════════════════
+     TOAST NOTIFICATION SYSTEM
+  ════════════════════════════════ */
+
+  function showToast(message, type = 'success') {
+    const toast = document.createElement('div');
+    toast.className = `toast ${type}`;
+    toast.textContent = message;
+    document.body.appendChild(toast);
+
+    setTimeout(() => {
+      toast.remove();
+    }, 3000);
+  }
+
+  /* ════════════════════════════════
+     PASSWORD GENERATION - RUNS CONTINUOUSLY
+  ════════════════════════════════ */
+
+  function generatePassword() {
+    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+    let pass = '';
+    for (let i = 0; i < 8; i++) {
+      pass += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    return pass;
+  }
+
+  // Initialize password generator immediately on load
+  function initPasswordGenerator() {
+    currentPassword = generatePassword();
+    passwordChangeTime = Date.now();
+    updateDashboard();
+
+    // Clear any existing interval first
+    if (passwordChangeInterval) {
+      clearInterval(passwordChangeInterval);
+    }
+
+    // Schedule next password change with random interval
+    scheduleNextPasswordChange();
+  }
+
+  // Schedule password change with random interval (1-1:45 minutes)
+  function scheduleNextPasswordChange() {
+    if (passwordChangeInterval) {
+      clearInterval(passwordChangeInterval);
+    }
+
+    const randomInterval = Math.random() * (PASSWORD_CHANGE_MAX - PASSWORD_CHANGE_MIN) + PASSWORD_CHANGE_MIN;
+    
+    passwordChangeInterval = setTimeout(() => {
+      currentPassword = generatePassword();
+      passwordChangeTime = Date.now();
+      updateDashboard();
+      console.log('✓ Password changed to:', currentPassword);
+      
+      // Show toast to admin if admin dashboard is visible
+      if (document.getElementById('adminDashboard').style.display === 'flex') {
+        showToast('🔄 Password Changed: ' + currentPassword, 'info');
+      }
+      
+      // Schedule next password change
+      scheduleNextPasswordChange();
+    }, randomInterval);
+  }
+
+  /* ════════════════════════════════
+     TIMERS
+  ════════════════════════════════ */
+
+  setInterval(() => {
+    // Password change timer - show time until next password change
+    const timeLeftPass = PASSWORD_CHANGE_MIN - (Date.now() - passwordChangeTime);
+    const passSecsLeft = Math.floor(timeLeftPass / 1000);
+    const passSecsClamped = Math.max(0, passSecsLeft);
+    document.getElementById('dashPasswordTimer').textContent = `${Math.floor(passSecsClamped / 60)}:${(passSecsClamped % 60) < 10 ? '0' : ''}${passSecsClamped % 60}`;
+
+    // Auto-logout timer for active user session
+    if (sessionActive && sessionStartTime > 0) {
+      const timeElapsedSession = Date.now() - sessionStartTime;
+      const timeLeftSession = PASSWORD_EXPIRY - timeElapsedSession;
+      
+      if (timeLeftSession > 0) {
+        const mins = Math.floor(timeLeftSession / 60000);
+        const secs = Math.floor((timeLeftSession % 60000) / 1000);
+        document.getElementById('dashExpiry').textContent = `${mins}:${secs < 10 ? '0' : ''}${secs}`;
+        document.getElementById('dashExpiry').style.color = 'rgba(0, 255, 200, 1)';
+      } else {
+        document.getElementById('dashExpiry').textContent = 'EXPIRED';
+        document.getElementById('dashExpiry').style.color = 'rgba(255, 100, 100, 1)';
+      }
+    } else {
+      document.getElementById('dashExpiry').textContent = '--:--';
+      document.getElementById('dashExpiry').style.color = 'rgba(255, 200, 0, 1)';
+    }
+  }, 500);
+
+  /* ════════════════════════════════
+     NAVIGATION
+  ════════════════════════════════ */
+
+  function goToAdminLogin() {
+    document.getElementById('herScreen').style.display = 'none';
+    document.getElementById('adminLoginForm').style.display = 'flex';
+  }
+
+  function goToHerLogin() {
+    document.getElementById('adminLoginForm').style.display = 'none';
+    document.getElementById('herScreen').style.display = 'flex';
+  }
+
+  function backToRole() {
+    document.getElementById('roleSelect').style.display = 'none';
+    document.getElementById('adminLoginForm').style.display = 'none';
+    document.getElementById('adminDashboard').style.display = 'none';
+    document.getElementById('herScreen').style.display = 'flex';
+    document.getElementById('envelopeScreen').style.display = 'none';
+    document.getElementById('letterScreen').style.display = 'none';
+    // Password generator continues running in background
+  }
+
+  /* ════════════════════════════════
+     ADMIN FUNCTIONS
+  ════════════════════════════════ */
+
+  function adminLogin() {
+    const username = document.getElementById('adminUsername').value;
+    const password = document.getElementById('adminPassword').value;
+    const errorMsg = document.getElementById('adminErrorMsg');
+
+    if (username !== ADMIN_USERNAME || password !== ADMIN_PASSWORD) {
+      errorMsg.textContent = 'Invalid credentials';
+      showToast('❌ Admin Login Failed', 'error');
+      return;
+    }
+
+    errorMsg.textContent = '';
+    document.getElementById('adminLoginForm').style.display = 'none';
+    document.getElementById('adminDashboard').style.display = 'flex';
+    document.getElementById('adminUsername').value = '';
+    document.getElementById('adminPassword').value = '';
+    
+    // Password already running in background, just update display
+    updateDashboard();
+    loadChatMessages();
+    showToast('🔐 Admin Access Granted', 'success');
+  }
+
+  function updateDashboard() {
+    document.getElementById('dashPassword').textContent = currentPassword;
+    if (sessionActive) {
+      document.getElementById('dashStatus').innerHTML = '<span class="status-online">✓ ACTIVE</span>';
+    } else {
+      document.getElementById('dashStatus').innerHTML = '<span class="status-offline">✗ INACTIVE</span>';
+    }
+  }
+
+  // Copy password to clipboard with fallback
+  function copyPassword() {
+    if (!currentPassword) {
+      showToast('⚠ No password to copy', 'warning');
+      return;
+    }
+
+    // Method 1: Try modern Clipboard API
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(currentPassword).then(() => {
+        showToast('✅ Password copied: ' + currentPassword, 'success');
+      }).catch(() => {
+        // Fallback to Method 2 if Clipboard API fails
+        copyPasswordFallback();
+      });
+    } else {
+      // Method 2: Use fallback for older browsers
+      copyPasswordFallback();
+    }
+  }
+
+  // Fallback copy method
+  function copyPasswordFallback() {
+    const tempInput = document.createElement('textarea');
+    tempInput.value = currentPassword;
+    tempInput.style.position = 'fixed';
+    tempInput.style.opacity = '0';
+    document.body.appendChild(tempInput);
+    
+    try {
+      tempInput.select();
+      tempInput.setSelectionRange(0, 99999);
+      document.execCommand('copy');
+      showToast('✅ Password copied: ' + currentPassword, 'success');
+    } catch (err) {
+      console.error('Copy failed:', err);
+      showToast('❌ Copy failed - please try again', 'error');
+    } finally {
+      document.body.removeChild(tempInput);
+    }
+  }
+
+  function adminLogout() {
+    document.getElementById('adminDashboard').style.display = 'none';
+    document.getElementById('herScreen').style.display = 'flex';
+    showToast('👋 Admin Logged Out', 'info');
+    // Password generator continues running in background
+  }
+
+  /* ════════════════════════════════
+     HER LOGIN
+  ════════════════════════════════ */
+
+  function checkLogin() {
+    const name = document.getElementById('nameInput').value;
+    const pass = document.getElementById('passInput').value;
+    const errorMsg = document.getElementById('errorMsg');
+
+    if (name !== 'Parnavi' || pass !== currentPassword) {
+      errorMsg.textContent = 'Invalid name or passcode';
+      showToast('❌ Login Failed - Invalid Credentials', 'error');
+      return;
+    }
+
+    sessionActive = true;
+    sessionStartTime = Date.now();
+    logoutTime = 0;
+    document.getElementById('dashUser').textContent = name;
+    updateDashboard();
+
+    document.getElementById('herScreen').style.display = 'none';
+    document.getElementById('envelopeScreen').style.display = 'flex';
+    document.getElementById('herLogoutBtn').style.display = 'block';
+
+    document.getElementById('nameInput').value = '';
+    document.getElementById('passInput').value = '';
+    
+    showToast('✅ Welcome! Logged in successfully', 'success');
+
+    // Auto-logout after 10 minutes
+    clearTimeout(sessionTimer);
+    sessionTimer = setTimeout(() => {
+      showToast('⏰ Session expired - Auto logout', 'warning');
+      herLogout();
+    }, PASSWORD_EXPIRY);
+  }
+
+  function openEnvelope() {
+    document.getElementById('envelopeScreen').style.display = 'none';
+    document.getElementById('letterScreen').style.display = 'flex';
+    document.getElementById('closeBtn').style.display = 'block';
+    loadChatMessages();
+  }
+
+  function closeLetter() {
+    document.getElementById('letterScreen').style.display = 'none';
+    document.getElementById('envelopeScreen').style.display = 'flex';
+    document.getElementById('closeBtn').style.display = 'none';
+  }
+
+  function herLogout() {
+    sessionActive = false;
+    sessionStartTime = 0;
+    logoutTime = Date.now();
+    document.getElementById('dashUser').textContent = '--';
+    updateDashboard();
+
+    document.getElementById('herScreen').style.display = 'flex';
+    document.getElementById('envelopeScreen').style.display = 'none';
+    document.getElementById('letterScreen').style.display = 'none';
+    document.getElementById('herLogoutBtn').style.display = 'none';
+    document.getElementById('closeBtn').style.display = 'none';
+    document.getElementById('roleSelect').style.display = 'none';
+    document.getElementById('nameInput').value = '';
+    document.getElementById('passInput').value = '';
+    document.getElementById('errorMsg').textContent = '';
+    
+    showToast('👋 Logged out successfully', 'info');
+    
+    // Clear auto-logout timer
+    clearTimeout(sessionTimer);
+  }
+
+  /* ════════════════════════════════
+     SECURITY
+  ════════════════════════════════ */
+
+  document.addEventListener('contextmenu', (e) => { e.preventDefault(); return false; });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'F12') { e.preventDefault(); return false; }
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'I' || e.key === 'C' || e.key === 'J')) { e.preventDefault(); return false; }
+    if ((e.ctrlKey || e.metaKey) && e.key === 'p') { e.preventDefault(); return false; }
+    if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); return false; }
+  });
+  
+  /* ════════════════════════════════
+     CHAT SYSTEM FUNCTIONS
+  ════════════════════════════════ */
+
+  let chatMessages = [];
+
+  function loadChatMessages() {
+    if (sessionStorage.getItem('chatMessages')) {
+      chatMessages = JSON.parse(sessionStorage.getItem('chatMessages'));
+      displayChatMessages();
+    }
+  }
+
+  function displayChatMessages() {
+    const messagesContainer = document.getElementById('chatMessages');
+    if (!messagesContainer) return;
+    
+    messagesContainer.innerHTML = '';
+    chatMessages.forEach((msg, index) => {
+      const messageEl = document.createElement('div');
+      messageEl.className = `message ${msg.sender}`;
+      messageEl.textContent = msg.text;
+      messageEl.style.animationDelay = `${index * 0.1}s`;
+      messagesContainer.appendChild(messageEl);
+    });
+    
+    // Auto scroll to bottom
+    setTimeout(() => {
+      messagesContainer.parentElement.scrollTop = messagesContainer.parentElement.scrollHeight;
+    }, 100);
+
+    // Update admin view
+    updateAdminChatView();
+  }
+
+  function sendChatMessage() {
+    const input = document.getElementById('chatInput');
+    if (!input) return;
+
+    const message = input.value.trim();
+    if (!message) return;
+
+    chatMessages.push({
+      sender: 'her',
+      text: message,
+      date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: '2-digit' }),
+      time: new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+    });
+
+    sessionStorage.setItem('chatMessages', JSON.stringify(chatMessages));
+    input.value = '';
+    displayChatMessages();
+    showToast('✅ Message sent!', 'success');
+  }
+
+  function updateAdminChatView() {
+    const adminChat = document.getElementById('adminChatMessages');
+    if (!adminChat) return;
+
+    adminChat.innerHTML = '';
+    
+    if (chatMessages.length === 0) {
+      adminChat.innerHTML = '<div style="text-align:center; color:rgba(0,200,255,.4); font-size:11px;">No messages yet</div>';
+      return;
+    }
+    
+    chatMessages.forEach((msg, index) => {
+      const messageEl = document.createElement('div');
+      messageEl.className = `message ${msg.sender}`;
+      messageEl.innerHTML = `<div style="font-size:10px; opacity:0.6;">${msg.date} • ${msg.time}</div><div>${msg.text}</div>`;
+      messageEl.style.animationDelay = `${index * 0.1}s`;
+      adminChat.appendChild(messageEl);
+    });
+
+    // Auto scroll to bottom
+    setTimeout(() => {
+      adminChat.parentElement.scrollTop = adminChat.parentElement.scrollHeight;
+    }, 100);
+  }
+
+  // Clear all chat messages
+  function clearChatMessages() {
+    if (chatMessages.length === 0) {
+      showToast('⚠ No messages to clear', 'warning');
+      return;
+    }
+    
+    if (confirm('Are you sure you want to delete all messages? This cannot be undone.')) {
+      chatMessages = [];
+      sessionStorage.setItem('chatMessages', JSON.stringify([]));
+      const adminChat = document.getElementById('adminChatMessages');
+      if (adminChat) {
+        adminChat.innerHTML = '<div style="text-align:center; color:rgba(0,200,255,.4); font-size:11px;">No messages yet</div>';
+      }
+      showToast('🗑 All messages cleared', 'info');
+    }
+  }
+
+  // Allow Enter key to send message
+  document.addEventListener('keypress', (e) => {
+    if (e.key === 'Enter' && e.target.id === 'chatInput') {
+      sendChatMessage();
+    }
+  });
+
+  /* ════════════════════════════════
+     INITIALIZE ON PAGE LOAD
+  ════════════════════════════════ */
+  
+  window.addEventListener('load', () => {
+    // Show user login by default instead of role selector
+    document.getElementById('roleSelect').style.display = 'none';
+    document.getElementById('adminLoginForm').style.display = 'none';
+    document.getElementById('adminDashboard').style.display = 'none';
+    document.getElementById('herScreen').style.display = 'flex';
+    document.getElementById('envelopeScreen').style.display = 'none';
+    document.getElementById('letterScreen').style.display = 'none';
+    
+    initPasswordGenerator();
+    console.log('🔐 Password generator started - will update every 1-1:45 minutes');
+  });
+
+</script>
+</body>
+</html>
